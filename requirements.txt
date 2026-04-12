@@ -1,0 +1,15 @@
+streamlit
+pdfplumber
+pandas
+xlsxwriter
+openpyxl
+requests
+beautifulsoup4
+numpy
+opencv-python
+pytesseract
+pillow
+lxml  # for BeautifulSoup
+cachetools  # for Streamlit caching
+altair  # for Streamlit charts
+pyarrow  # for efficient pandas

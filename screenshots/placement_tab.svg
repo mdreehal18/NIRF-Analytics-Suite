@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700">
+  <rect width="100%" height="100%" fill="#FEF3C7"/>
+  <text x="50%" y="45%" font-family="Segoe UI, Arial, sans-serif" font-size="36" fill="#92400E" text-anchor="middle">Placement Tab Screenshot Placeholder</text>
+  <text x="50%" y="55%" font-family="Segoe UI, Arial, sans-serif" font-size="18" fill="#92400E" text-anchor="middle">Replace with an actual screenshot: <code>screenshots/placement_tab.svg</code></text>
+</svg>

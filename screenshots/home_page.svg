@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700">
+  <rect width="100%" height="100%" fill="#F3F4F6"/>
+  <text x="50%" y="45%" font-family="Segoe UI, Arial, sans-serif" font-size="36" fill="#111827" text-anchor="middle">Home Page Screenshot Placeholder</text>
+  <text x="50%" y="55%" font-family="Segoe UI, Arial, sans-serif" font-size="18" fill="#6B7280" text-anchor="middle">Replace with an actual screenshot: <code>screenshots/home_page.svg</code></text>
+</svg>
