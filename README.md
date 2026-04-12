@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # NIRF PDF Data Extractor
 
 ## 🚀 Project Title
@@ -253,3 +254,6 @@ This project is intended as a university-level project and demonstrator for auto
 **Enjoy exploring the NIRF data extraction tooling!** 🚀
 
 *Generated from the repository on 2026-02-04.*
+=======
+# NIRF-Scores
+>>>>>>> 1a6229ea1e64bef517cc4c2b17a829352c536daa
