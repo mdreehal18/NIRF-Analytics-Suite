@@ -249,7 +249,7 @@ def placement_data_tab():
             with col4:
                 st.metric("Total Graduated", f"{final_df['Graduated'].sum():,}")
 
-            st.dataframe(final_df, use_container_width=True)
+            st.dataframe(final_df, use_container_width=True, hide_index=True)
 
             output = io.BytesIO()
             with pd.ExcelWriter(output, engine='openpyxl') as writer:
@@ -280,6 +280,6 @@ def placement_data_tab():
                 .fillna(0).round().astype(int).astype(str) + "%"
             )
 
-            st.dataframe(program_summary, use_container_width=True)
+            st.dataframe(program_summary, use_container_width=True, hide_index=True)
         else:
             st.warning("⚠️ No placement data could be extracted. Please check the uploaded PDFs.")

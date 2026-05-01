@@ -17,12 +17,7 @@ maxUploadSize = 500
 enableXsrfProtection = true
 
 # Cache settings
-enableRunOnSave = false
-runOnSave = false
 baseUrlPath = ""
-
-[logger]
-level = "info"
 
 [runner]
 magicEnabled = true

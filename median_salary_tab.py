@@ -158,7 +158,7 @@ def median_salary_tab():
             combined_df = pd.concat(all_dfs, ignore_index=True)
             # Reset S.No after combining data from multiple files
             combined_df['SNo'] = range(1, 1 + len(combined_df))
-            st.dataframe(combined_df, use_container_width=True)
+            st.dataframe(combined_df, use_container_width=True, hide_index=True)
 
             output = io.BytesIO()
             with pd.ExcelWriter(output, engine='openpyxl') as writer:

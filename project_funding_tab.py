@@ -5,180 +5,193 @@ import io
 import re
 from collections import defaultdict
 
+
 def extract_project_funding_data(pdf_file):
     """
     Extracts and combines sponsored research and consultancy project data from a NIRF PDF.
-
-    This function finds the 'Sponsored Research Details' and 'Consultancy Project Details'
-    tables, which are structured vertically by financial year. It extracts the data,
-    combines it by year, calculates the total funding, and formats the currency columns.
-
-    Args:
-        pdf_file: A file-like object representing the uploaded PDF.
-
-    Returns:
-        A pandas DataFrame with the combined project and funding data, or an empty
-        DataFrame if the tables are not found.
     """
     try:
         with pdfplumber.open(pdf_file) as pdf:
-            # Extract basic college info from the first page.
-            first_page_text = pdf.pages[0].extract_text()
+            first_page_text = pdf.pages[0].extract_text() or ""
             college_name_match = re.search(r"Institute Name:\s*(.*?)\s*\[", first_page_text)
-            college_id_match = re.search(r"\[(IR-[A-Z]-[A-Z]-\d+)\]", first_page_text)
-            
+            college_id_match   = re.search(r"\[(IR-[A-Z]-[A-Z]-\d+)\]", first_page_text)
             college_name = college_name_match.group(1).strip() if college_name_match else "Unknown"
-            college_id = college_id_match.group(1).strip() if college_id_match else "Unknown"
+            college_id   = college_id_match.group(1).strip()   if college_id_match   else "Unknown"
 
-            sponsored_data = defaultdict(dict)
+            sponsored_data   = defaultdict(dict)
             consultancy_data = defaultdict(dict)
 
-            # --- Helper function to process the vertical table structure ---
-            def process_vertical_table(table, data_dict, project_key, amount_key):
+            def process_vertical_table(table, data_dict,
+                                        project_key, amount_key,
+                                        agencies_key=None, clients_key=None):
+                """
+                Parse a vertical NIRF funding table where:
+                  row 0  : ["Financial Year", "2023-24", "2022-23", ...]
+                  row 1+ : [metric_label, val1, val2, ...]
+                """
                 if not table or len(table) < 2:
                     return
-                
-                # The first row contains 'Financial Year' and the years themselves.
-                years = [y.strip() for y in table[0][1:] if y and y.strip()]
-                
-                # Iterate over the other rows to find the data we need.
+
+                # Row 0 gives the financial years (skip first cell = "Financial Year")
+                years = []
+                for cell in table[0][1:]:
+                    val = str(cell).strip() if cell else ""
+                    if val:
+                        years.append(val)
+
+                if not years:
+                    return
+
                 for row in table[1:]:
-                    metric_name = row[0].replace('\n', ' ').strip()
-                    values = [v.strip() for v in row[1:] if v and v.strip()]
-                    
-                    # Ensure we have a value for each year.
-                    if len(values) < len(years): continue
+                    if not row or not row[0]:
+                        continue
 
+                    metric_name  = str(row[0]).replace('\n', ' ').strip()
+                    metric_upper = metric_name.upper()
+
+                    # Collect raw cell values for the year columns
+                    raw_values = []
+                    for cell in row[1: len(years) + 1]:
+                        raw_values.append(str(cell).strip() if cell else "")
+
+                    # Determine which key this row maps to
+                    if 'AMOUNT IN RUPEES' in metric_upper:
+                        target_key = amount_key
+                    elif 'PROJECT' in metric_upper and project_key:
+                        target_key = project_key
+                    elif agencies_key and 'AGENC' in metric_upper:
+                        target_key = agencies_key
+                    elif clients_key and 'CLIENT' in metric_upper:
+                        target_key = clients_key
+                    else:
+                        # Skip rows we don't care about (e.g. "Amount Received in Words")
+                        continue
+
+                    # Store value for each year
                     for i, year in enumerate(years):
-                        try:
-                            value_int = int(values[i].replace(',', ''))
-                            if 'Total no. of Sponsored Projects' in metric_name:
-                                data_dict[year][project_key] = value_int
-                            elif 'Total no. of Consultancy Projects' in metric_name:
-                                data_dict[year][project_key] = value_int
-                            elif 'Total Amount Received (Amount in Rupees)' in metric_name:
-                                data_dict[year][amount_key] = value_int
-                        except (ValueError, IndexError):
+                        if i >= len(raw_values):
+                            break
+                        raw = raw_values[i].replace(',', '').strip()
+                        if not raw:
                             continue
+                        try:
+                            data_dict[year][target_key] = int(float(raw))
+                        except (ValueError, TypeError):
+                            pass  # non-numeric cell (e.g. words row) — skip silently
 
-            # --- Find and process the tables ---
+            # ── Scan every page for the two tables ──────────────────────────
             for page in pdf.pages:
                 tables = page.extract_tables()
-                for table in tables:
-                    if not table: continue
-                    
-                    # Identify tables by the unique text in their first column.
-                    first_column_text = " ".join(str(row[0]) for row in table if row and row[0])
-                    
-                    if 'Sponsored Projects' in first_column_text:
-                        process_vertical_table(table, sponsored_data, 'sponsored_projects', 'sponsored_amount')
-                    
-                    if 'Consultancy Projects' in first_column_text:
-                        process_vertical_table(table, consultancy_data, 'consultancy_projects', 'consultancy_amount')
+                if not tables:
+                    continue
 
-            # --- Combine the extracted data ---
+                for table in tables:
+                    if not table:
+                        continue
+
+                    # Build text from the first column to identify table type
+                    first_col_text = " ".join(
+                        str(row[0]) for row in table if row and row[0]
+                    ).upper()
+
+                    is_sponsored   = ('SPONSORED' in first_col_text
+                                      and 'CONSULTANCY' not in first_col_text)
+                    is_consultancy = 'CONSULTANCY' in first_col_text
+
+                    if is_sponsored:
+                        process_vertical_table(
+                            table, sponsored_data,
+                            project_key='sponsored_projects',
+                            amount_key='sponsored_amount',
+                            agencies_key='funding_agencies'
+                        )
+                    elif is_consultancy:
+                        process_vertical_table(
+                            table, consultancy_data,
+                            project_key='consultancy_projects',
+                            amount_key='consultancy_amount',
+                            clients_key='client_orgs'
+                        )
+
+            # ── Combine into a single DataFrame ─────────────────────────────
+            all_years = sorted(
+                set(sponsored_data.keys()) | set(consultancy_data.keys()),
+                reverse=True
+            )
+
+            if not all_years:
+                return pd.DataFrame()
+
             combined_data = []
-            all_years = sorted(list(set(sponsored_data.keys()) | set(consultancy_data.keys())), reverse=True)
-            s_no = 1
-            
-            for year in all_years:
-                s_projects = sponsored_data[year].get('sponsored_projects', 0)
-                s_amount = sponsored_data[year].get('sponsored_amount', 0)
-                c_projects = consultancy_data[year].get('consultancy_projects', 0)
-                c_amount = consultancy_data[year].get('consultancy_amount', 0)
+            for s_no, year in enumerate(all_years, start=1):
+                s_projects   = sponsored_data[year].get('sponsored_projects', 0)
+                s_amount     = sponsored_data[year].get('sponsored_amount', 0)
+                funding_agcs = sponsored_data[year].get('funding_agencies', 0)
+                c_projects   = consultancy_data[year].get('consultancy_projects', 0)
+                c_amount     = consultancy_data[year].get('consultancy_amount', 0)
+                client_orgs  = consultancy_data[year].get('client_orgs', 0)
                 total_amount = s_amount + c_amount
 
                 combined_data.append({
-                    "S.No": s_no,
-                    "College Name": college_name,
-                    "College ID": college_id,
-                    "Financial Year": year,
+                    "S.No":                                  s_no,
+                    "College Name":                          college_name,
+                    "College ID":                            college_id,
+                    "Financial Year":                        year,
                     "Total no. of Sponsored research Projects": s_projects,
-                    "Total Amount Received (Sponsored)": s_amount,
-                    "Total no. of Consultancy Projects": c_projects,
-                    "Total Amount Received (Consultancy)": c_amount,
-                    "Total Amount": total_amount
+                    "No. of Funding Agencies":               funding_agcs,
+                    "Total Amount Received (Sponsored)":     s_amount,
+                    "Total no. of Consultancy Projects":     c_projects,
+                    "No. of Client Organisations":           client_orgs,
+                    "Total Amount Received (Consultancy)":   c_amount,
+                    "Total Amount":                          total_amount,
                 })
-                s_no += 1
-            
-            if not combined_data:
-                return pd.DataFrame()
 
-            df = pd.DataFrame(combined_data)
-
-            # --- MODIFIED: Format currency into Lakhs/Crores for better readability ---
-            def format_indian_currency(value):
-                if pd.isna(value) or not isinstance(value, (int, float)):
-                    return value
-                
-                value = int(value) # Work with integers to avoid float precision issues
-
-                if value >= 10000000: # Value is 1 Crore or more
-                    crores = value / 10000000.0
-                    if crores == int(crores):
-                        return f'{int(crores)}Cr'
-                    else:
-                        return f'{round(crores, 2)}Cr'
-                else: # Value is less than 1 Crore, format as Lakhs
-                    lakhs = value / 100000.0
-                    if lakhs == int(lakhs):
-                        return f'{int(lakhs)}L'
-                    else:
-                        return f'{round(lakhs, 2)}L'
-            
-            amount_columns = [
-                "Total Amount Received (Sponsored)",
-                "Total Amount Received (Consultancy)",
-                "Total Amount"
-            ]
-            for col in amount_columns:
-                if col in df.columns:
-                    df[col] = df[col].apply(format_indian_currency)
-
-            return df
+            return pd.DataFrame(combined_data)
 
     except Exception as e:
         st.error(f"An error occurred while processing the PDF: {e}")
         return pd.DataFrame()
 
+
 def project_funding_tab():
-    """
-    Streamlit UI function to upload PDFs and display extracted project funding data.
-    """
-    st.subheader("💰Footprint of Projects and Professional Practice (FPPP): 10 marks")
+    """Streamlit UI for project funding extraction."""
+    st.subheader("💰 Footprint of Projects and Professional Practice (FPPP): 10 marks")
+
     uploaded_pdfs = st.file_uploader(
         "Upload NIRF PDFs for Project Funding Analysis",
         type="pdf",
         accept_multiple_files=True,
-        key="project_funding_uploader" # Unique key
+        key="project_funding_uploader"
     )
 
-    if uploaded_pdfs:
-        all_data = []
-        with st.spinner("Extracting project funding data from PDF(s)..."):
-            for pdf_file in uploaded_pdfs:
-                pdf_file.seek(0)
-                df = extract_project_funding_data(pdf_file)
-                if not df.empty:
-                    all_data.append(df)
+    if not uploaded_pdfs:
+        return
 
-        if all_data:
-            final_df = pd.concat(all_data, ignore_index=True)
-            # Reset S.No after combining data from multiple files
-            final_df['S.No'] = range(1, 1 + len(final_df))
-            st.success("✅ Data extracted successfully!")
-            st.dataframe(final_df, use_container_width=True)
+    all_data = []
+    with st.spinner("Extracting project funding data from PDF(s)..."):
+        for pdf_file in uploaded_pdfs:
+            pdf_file.seek(0)
+            df = extract_project_funding_data(pdf_file)
+            if not df.empty:
+                all_data.append(df)
 
-            towrite = io.BytesIO()
-            with pd.ExcelWriter(towrite, engine='xlsxwriter') as writer:
-                final_df.to_excel(writer, index=False, sheet_name="Project Funding")
-            towrite.seek(0)
+    if not all_data:
+        st.warning("⚠️ Could not find or extract project funding data from the uploaded PDF(s).")
+        return
 
-            st.download_button(
-                label="📥 Download as Excel",
-                data=towrite,
-                file_name="project_funding_extracted.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            )
-        else:
-            st.warning("⚠️ Could not find or extract project funding data from the uploaded PDF(s).")
+    final_df = pd.concat(all_data, ignore_index=True)
+    final_df['S.No'] = range(1, 1 + len(final_df))
+    st.success("✅ Data extracted successfully!")
+    st.dataframe(final_df, use_container_width=True, hide_index=True)
+
+    towrite = io.BytesIO()
+    with pd.ExcelWriter(towrite, engine='xlsxwriter') as writer:
+        final_df.to_excel(writer, index=False, sheet_name="Project Funding")
+    towrite.seek(0)
+
+    st.download_button(
+        label="📥 Download as Excel",
+        data=towrite,
+        file_name="project_funding_extracted.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
