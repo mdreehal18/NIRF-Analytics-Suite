@@ -13,3 +13,5 @@ lxml  # for BeautifulSoup
 cachetools  # for Streamlit caching
 altair  # for Streamlit charts
 pyarrow  # for efficient pandas
+plotly
+matplotlib

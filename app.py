@@ -20,6 +20,8 @@ from placement_data_tab import placement_data_tab, extract_placement_and_admitte
 from phd_intake_tab import phd_intake_tab, extract_phd_intake_data
 from score_calculator_tab import score_calculator_tab
 from cv_test_tab import cv_test_tab
+from comparison_tab import comparison_tab
+from benchmarking_tab import benchmarking_tab
 
 st.set_page_config(
     page_title="NIRF Intelligence Platform",
@@ -813,9 +815,11 @@ main_nav = st.sidebar.radio(
     [
         "🏠  Home",
         "📦  Cached Data",
+        "📊  Comparison Tool",
         "📄  NIRF Full Report",
         "🏛️  College Specific",
         "📈  Program Averages",
+        "⚖️  Benchmarking Tool",
         "🎯  Score Calculator",
         "🔬  CV Test",
     ],
@@ -882,12 +886,16 @@ else:
         homepage(MASTER_EXTRACTORS_LIST)
     elif nav == "Cached Data":
         cached_data_page()
+    elif nav == "Comparison Tool":
+        comparison_tab()
     elif nav == "NIRF Full Report":
         full_report_tab(MASTER_EXTRACTORS_LIST)
     elif nav == "College Specific":
         college_specific_tab(MASTER_EXTRACTORS_LIST)
     elif nav == "Program Averages":
         program_average_tab(MASTER_EXTRACTORS_LIST)
+    elif nav == "Benchmarking Tool":
+        benchmarking_tab()
     elif nav == "Score Calculator":
         score_calculator_tab()
     elif "CV Test" in nav:
